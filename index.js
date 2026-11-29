@@ -12,7 +12,6 @@
 // The AWS SDK v3 is built into the Node.js Lambda runtime, so the ZIP
 // still needs no node_modules folder.
 const { processReferral } = require("./backend/backend");
-const { randomUUID } = require("node:crypto");
 const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
 const {
   DynamoDBDocumentClient,
@@ -181,7 +180,7 @@ exports.handler = async (event = {}) => {
   // status, or receivingDepartment sent by the browser.
   const now = new Date().toISOString();
   const record = {
-    referralId: `REF-${randomUUID()}`,
+    referralId: result.referralId, // REF- + UUID, made by backend.js
     status: "Submitted",
     submittedAt: now,
     updatedAt: now,

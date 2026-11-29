@@ -56,7 +56,7 @@ Results below come from running `node backend/test-backend.js --markdown`.
 
 ## What is not implemented in Week 8
 - No API, HTTP server, `fetch()`, AWS, or database. Accepted results say `persisted: false` and "Not saved".
-- The demo `referralId` (`REF-DEMO-000001`) is not a real referral ID and restarts at 1 each run.
+- `referralId` is created by `createReferralId()` in the format `REF-` + UUID (for example `REF-3f2a9c1e-7b4d-4e0a-9f12-6c8d5e4b3a21`), the same format the local server and the Lambda return. (Earlier versions used a demo `REF-DEMO-000001` counter; it was replaced so the system has one ID format.)
 - Duplicate checking uses a small fictional list passed into the function, standing in for the database.
 - The remaining rules (BR-4 to BR-6 and BR-8, which cover state changes and roles) are not implemented yet.
 
