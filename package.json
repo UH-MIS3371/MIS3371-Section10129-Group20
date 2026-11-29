@@ -1,0 +1,17 @@
+{
+  "name": "mis3371-team20-patient-referral",
+  "version": "1.0.0",
+  "description": "MIS 3371 Team 20 - Patient Referral Management System (local Express server)",
+  "private": true,
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node backend/test-backend.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

@@ -1,7 +1,7 @@
 {
   "version": "2.0",
-  "routeKey": "POST /referrals",
-  "rawPath": "/referrals",
+  "routeKey": "POST /api/expenses",
+  "rawPath": "/api/expenses",
   "rawQueryString": "",
   "headers": {
     "content-type": "application/json"
@@ -9,12 +9,12 @@
   "requestContext": {
     "http": {
       "method": "POST",
-      "path": "/referrals",
+      "path": "/api/expenses",
       "protocol": "HTTP/1.1",
       "sourceIp": "203.0.113.10",
       "userAgent": "test"
     },
-    "routeKey": "POST /referrals",
+    "routeKey": "POST /api/expenses",
     "stage": "$default"
   },
   "body": "{\"patientId\": \"PAT-12345\", \"referringProviderId\": \"DR-4410\", \"referralDate\": \"2026-11-02\", \"requestedService\": \"cardiology\", \"urgency\": \"urgent\", \"referralReason\": \"Chest pain on exertion\"}",

@@ -144,6 +144,7 @@ for (const test of tests) {
   }
   if (test.name === "Caller cannot forge system fields") {
     if (actual.referralId === "FAKE") mismatches.push("referralId was copied from untrusted input");
+    if (!/^REF-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(actual.referralId)) mismatches.push("referralId is not in the REF-<UUID> format");
     if (actual.submittedAt === "2000-01-01") mismatches.push("submittedAt was copied from untrusted input");
   }
   results.push({ test, actual, mismatches, ok: mismatches.length === 0 });

@@ -143,6 +143,64 @@
         </p>
 
       </form>
+
+      <!-- Week 11: shown only after DynamoDB confirms the save. -->
+      <p id="confirmationPanel" class="confirmation" hidden>
+        <strong>Confirmation Number:</strong>
+        <code id="confirmationNumber"></code>
+      </p>
+    </section>
+
+    <!-- Week 11: look up a saved referral by its confirmation number (GET). -->
+    <section>
+      <h2>View Referral Status</h2>
+      <p>Enter a confirmation number to see the saved referral.</p>
+
+      <form id="statusLookupForm" class="status-form">
+        <p class="field">
+          <label for="statusReferralId">Confirmation Number</label>
+          <input
+            id="statusReferralId"
+            name="statusReferralId"
+            type="text"
+            placeholder="REF-..."
+            autocomplete="off"
+            required
+          >
+        </p>
+
+        <p class="form-actions">
+          <button id="viewStatusButton" type="submit">View Status</button>
+          <span id="statusMessage" class="message" aria-live="polite"></span>
+        </p>
+      </form>
+
+      <!-- Filled from the stored record returned by GET; hidden until found. -->
+      <dl id="statusResult" class="status-result" hidden>
+        <dt>Referral ID</dt>
+        <dd id="viewedReferralId"></dd>
+
+        <dt>Status</dt>
+        <dd id="viewedStatus"></dd>
+
+        <dt>Patient ID</dt>
+        <dd id="viewedPatientId"></dd>
+
+        <dt>Requested Service</dt>
+        <dd id="viewedService"></dd>
+
+        <dt>Receiving Department</dt>
+        <dd id="viewedDepartment"></dd>
+
+        <dt>Urgency</dt>
+        <dd id="viewedUrgency"></dd>
+
+        <dt>Referral Date</dt>
+        <dd id="viewedReferralDate"></dd>
+
+        <dt>Submitted At</dt>
+        <dd id="viewedSubmittedAt"></dd>
+      </dl>
     </section>
 
   </main>

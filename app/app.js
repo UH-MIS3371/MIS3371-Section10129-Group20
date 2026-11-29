@@ -1,6 +1,9 @@
 // MIS 3371 - Team 20 - Patient Referral Management System
 // Week 7: browser-side validation and business-rule behavior.
-// Week 10: a valid referral is sent to the AWS API (POST /referrals).
+// Week 10: a valid referral is sent to the AWS API (POST /api/expenses).
+// Week 9: the same requests can go to the local Express server (server/server.js).
+// Week 11: the saved referral's confirmation number is shown, and
+// View Status retrieves it from DynamoDB (GET /api/expenses/{referralId}).
 //
 // Rules shown in the browser:
 //   BR-2  Route only to the department that offers the requested service
@@ -27,19 +30,25 @@ const SERVICE_DEPARTMENTS = {
   "physical-therapy": "Physical Therapy Dept"
 };
 
-// BR-3 demo data: referrals that are already active (not Rejected,
-// Completed, or Cancelled). There is no database yet, so this small
-// fictional list stands in for it. Week 10 replaces it with DynamoDB.
-// A referral that passes the browser checks is added here, so submitting
-// the same patient + service again in the same session is blocked.
+// BR-3 sample data: two fictional referrals that were already active
+// before this system existed. The browser checks them for instant feedback;
+// the server checks them too, plus every referral it has saved.
 const SAMPLE_ACTIVE_REFERRALS = [
   { referralId: "REF-2026-004821", patientId: "PAT-88213", requestedService: "cardiology" },
   { referralId: "REF-2026-004905", patientId: "PAT-10452", requestedService: "orthopedics" }
 ];
 
-// Week 10: the API Gateway invoke URL plus our route.
-// Replace the address with YOUR API's invoke URL from API Gateway.
-const API_URL = "https://722iiz2wzk.execute-api.us-east-1.amazonaws.com/api/expenses";
+// Where the API lives. The routes are the same in both places:
+//   POST /api/expenses               save a referral
+//   GET  /api/expenses/{referralId}  look one up
+// - Opened from the local Express server (npm start, http://localhost:3000):
+//   call that same server, so local testing needs no AWS.
+// - Opened from AWS Amplify: call the API Gateway invoke URL.
+const AWS_API_BASE_URL = "https://722iiz2wzk.execute-api.us-east-1.amazonaws.com";
+const RUNNING_LOCALLY =
+  window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+const API_BASE_URL = RUNNING_LOCALLY ? window.location.origin : AWS_API_BASE_URL;
+const API_URL = API_BASE_URL + "/api/expenses";
 
 
 // ---------------------------------------------------------
@@ -59,6 +68,23 @@ const routingMessage = document.querySelector("#routingMessage");
 const formMessage = document.querySelector("#formMessage");
 const departmentMessage = document.querySelector("#departmentMessage");
 const submitButton = form.querySelector('button[type="submit"]');
+
+// Week 11: confirmation number + View Status.
+const confirmationPanel = document.querySelector("#confirmationPanel");
+const confirmationNumber = document.querySelector("#confirmationNumber");
+const statusLookupForm = document.querySelector("#statusLookupForm");
+const statusReferralIdInput = document.querySelector("#statusReferralId");
+const viewStatusButton = document.querySelector("#viewStatusButton");
+const statusMessage = document.querySelector("#statusMessage");
+const statusResult = document.querySelector("#statusResult");
+const viewedReferralId = document.querySelector("#viewedReferralId");
+const viewedStatus = document.querySelector("#viewedStatus");
+const viewedPatientId = document.querySelector("#viewedPatientId");
+const viewedService = document.querySelector("#viewedService");
+const viewedDepartment = document.querySelector("#viewedDepartment");
+const viewedUrgency = document.querySelector("#viewedUrgency");
+const viewedReferralDate = document.querySelector("#viewedReferralDate");
+const viewedSubmittedAt = document.querySelector("#viewedSubmittedAt");
 
 
 // ---------------------------------------------------------
@@ -292,6 +318,7 @@ async function handleSubmit(event) {
   // Reduce accidental repeated clicks while the HTTP request is in flight.
   submitButton.disabled = true;
   clearFormMessage();
+  confirmationPanel.hidden = true;
   showMessage(formMessage, "Sending referral to the AWS API...", "info");
 
   try {
@@ -312,6 +339,14 @@ async function handleSubmit(event) {
       return;
     }
 
+    // Week 11: only a confirmed database save earns a confirmation number.
+    if (result.persisted !== true || !result.referralId) {
+      showMessage(formMessage,
+        "The referral could not be confirmed as saved. Please try again.",
+        "error");
+      return;
+    }
+
     // Remember the accepted referral so the browser's BR-3 check applies to it.
     SAMPLE_ACTIVE_REFERRALS.push({
       referralId: result.referralId,
@@ -327,10 +362,15 @@ async function handleSubmit(event) {
     showMessage(routingMessage, "", "");
 
     showMessage(formMessage,
-      "Accepted by the API. Referral " + result.referralId +
-        " is routed to " + result.receivingDepartment + " for review within " +
-        result.reviewWindowBusinessDays + " business day(s). Nothing is saved yet.",
+      "Referral saved. It is routed to " + result.receivingDepartment +
+        " for review within " + result.reviewWindowBusinessDays + " business day(s).",
       "success");
+
+    // Show the confirmation number and fill View Status so the user
+    // can look it up right away without copying it by hand.
+    confirmationNumber.textContent = result.referralId;
+    confirmationPanel.hidden = false;
+    statusReferralIdInput.value = result.referralId;
   } catch (error) {
     // Network problem, wrong URL, or CORS not enabled on the API.
     console.error("Referral request failed:", error);
@@ -339,6 +379,68 @@ async function handleSubmit(event) {
       "error");
   } finally {
     submitButton.disabled = false;
+  }
+}
+
+
+// ---------------------------------------------------------
+// WEEK 11: VIEW STATUS (GET)
+// ---------------------------------------------------------
+
+// Show the option's label (e.g. "Physical Therapy") for a stored value.
+function serviceLabel(value) {
+  const option = serviceSelect.querySelector('option[value="' + value + '"]');
+  return option ? option.textContent.trim() : value || "Unavailable";
+}
+
+async function handleStatusLookup(event) {
+  event.preventDefault();
+  const referralId = statusReferralIdInput.value.trim();
+
+  statusResult.hidden = true;
+  if (referralId === "") {
+    showMessage(statusMessage, "Enter a confirmation number.", "error");
+    statusReferralIdInput.focus();
+    return;
+  }
+
+  viewStatusButton.disabled = true;
+  showMessage(statusMessage, "Looking up referral...", "info");
+
+  try {
+    const response = await fetch(
+      API_URL + "/" + encodeURIComponent(referralId),
+      { method: "GET" }
+    );
+    const result = await response.json();
+
+    // Not found (404) or any other failure: show the message, never a made-up record.
+    if (!response.ok || result.success !== true || !result.referral) {
+      showMessage(statusMessage, result.message || "Lookup failed.", "error");
+      return;
+    }
+
+    const saved = result.referral;
+    viewedReferralId.textContent = saved.referralId;
+    viewedStatus.textContent = saved.status || "Unavailable";
+    viewedPatientId.textContent = saved.patientId || "Unavailable";
+    viewedService.textContent = serviceLabel(saved.requestedService);
+    viewedDepartment.textContent = saved.receivingDepartment || "Unavailable";
+    viewedUrgency.textContent = saved.urgency === "urgent" ? "Urgent"
+      : saved.urgency === "routine" ? "Routine" : "Unavailable";
+    viewedReferralDate.textContent = saved.referralDate || "Unavailable";
+    viewedSubmittedAt.textContent = saved.submittedAt
+      ? new Date(saved.submittedAt).toLocaleString() : "Unavailable";
+
+    statusResult.hidden = false;
+    showMessage(statusMessage, "Referral found.", "success");
+  } catch (error) {
+    console.error("Status lookup failed:", error);
+    showMessage(statusMessage,
+      "Could not reach the referral API. Check your connection and try again.",
+      "error");
+  } finally {
+    viewStatusButton.disabled = false;
   }
 }
 
@@ -361,3 +463,4 @@ referralDateInput.addEventListener("change", handleDateChange);
 serviceSelect.addEventListener("change", handleServiceChange);
 urgencySelect.addEventListener("change", handleUrgencyChange);
 form.addEventListener("submit", handleSubmit);
+statusLookupForm.addEventListener("submit", handleStatusLookup);

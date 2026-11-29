@@ -1,9 +1,11 @@
 "use strict";
 
 // MIS 3371 - Team 20 - Patient Referral Management System
-// Week 8: local application logic for the "submit a patient referral" transaction.
-// Run it through the test file: node backend/test-backend.js
-// There is NO web server, API, frontend connection, AWS, or database this week.
+// Application logic for the "submit a patient referral" transaction.
+// Week 8: tested on its own with node backend/test-backend.js.
+// Week 9: called by the local Express server (server/server.js).
+// Week 10-11: called by the AWS Lambda handler (index.js).
+// This file never saves anything: the server or Lambda that calls it does.
 //
 // Trust boundary: the incoming referral is untrusted input. The browser checks
 // in app/app.js only help the user and can be bypassed, so every rule below is
@@ -63,11 +65,14 @@ function reject(rule, message) {
   return { success: false, rule: rule, message: message, persisted: false };
 }
 
-// Demo IDs only. Real referral IDs come from the database in a later week.
-let demoSequence = 0;
-function createDemoReferralId() {
-  demoSequence += 1;
-  return "REF-DEMO-" + String(demoSequence).padStart(6, "0");
+// The ONE referral ID format for the whole system: "REF-" + a random UUID,
+// for example REF-3f2a9c1e-7b4d-4e0a-9f12-6c8d5e4b3a21. The browser never
+// makes IDs. The local server and the Lambda both use this function, so the
+// confirmation number looks the same everywhere. A UUID is safe even when
+// several copies of the Lambda run at once, with no shared counter.
+const { randomUUID } = require("node:crypto");
+function createReferralId() {
+  return "REF-" + randomUUID();
 }
 
 // Input: one plain referral object, plus the list of currently active referrals
@@ -147,9 +152,9 @@ function processReferral(referral, activeReferrals) {
   // overdueFlag, or submittedAt. The application tier derives them here.
   return {
     success: true,
-    message: "Validated locally: routed to " + receivingDepartment +
-      " with a " + reviewWindowBusinessDays + " business day review window. Not saved.",
-    referralId: createDemoReferralId(),
+    message: "Validated: routed to " + receivingDepartment +
+      " with a " + reviewWindowBusinessDays + " business day review window. Not saved yet.",
+    referralId: createReferralId(),
     status: "Submitted",
     submittedAt: new Date().toISOString(),
     persisted: false,
@@ -166,4 +171,4 @@ function processReferral(referral, activeReferrals) {
   };
 }
 
-module.exports = { processReferral, getTodayString, isRealCalendarDate };
+module.exports = { processReferral, createReferralId, getTodayString, isRealCalendarDate };
